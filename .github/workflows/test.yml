@@ -1,0 +1,26 @@
+name: test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Audit and style
+        run: |
+          brew audit --strict --online dodorz/tap/snsync || exit 1
+          brew style dodorz/tap/snsync
+      - name: Install and test
+        run: brew install --build-from-source dodorz/tap/snsync && brew test snsync

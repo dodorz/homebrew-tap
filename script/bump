@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Bump Formula/snsync.rb to the latest (or given) upstream release.
+#
+#   script/bump            # latest GitHub release
+#   script/bump 0.2.2      # a specific tag
+#
+# Checksums come from the release's checksums.txt, so nothing is built (and
+# nothing has to run on the target platforms). The formula is regenerated from
+# the template below, so a bump only touches version numbers and hashes.
+set -euo pipefail
+
+repo=dodorz/snsync
+cd "$(dirname "$0")/.."
+
+version=${1:-}
+if [ -z "$version" ]; then
+  version=$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest" \
+    | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1)
+fi
+[ -n "$version" ] || { echo "bump: cannot determine version" >&2; exit 1; }
+
+sums=$(curl -fsSL "https://github.com/$repo/releases/download/$version/checksums.txt") \
+  || { echo "bump: no checksums.txt for $version" >&2; exit 1; }
+
+# sha256 of snsync-$version-$target, empty when the asset is missing.
+sum() {
+  printf '%s\n' "$sums" | awk -v n="snsync-$version-$1" '$2 == n { print $1 }'
+}
+
+asset_url=$repo/releases/download/$version
+for target in darwin-arm64 darwin-amd64 linux-arm64 linux-amd64; do
+  digest=$(sum "$target")
+  [ -n "$digest" ] || { echo "bump: checksums.txt has no $target in $version" >&2; exit 1; }
+  printf -v "sha_${target//-/_}" '%s' "$digest"
+done
+
+cat >Formula/snsync.rb <<EOF
+class Snsync < Formula
+  desc "Two-way sync between a Simplenote account and a local Markdown directory"
+  homepage "https://github.com/$repo"
+  license "MIT"
+
+  livecheck do
+    url :homepage
+    strategy :github_latest
+  end
+
+  on_macos do
+    on_arm do
+      url "https://github.com/$asset_url/snsync-$version-darwin-arm64"
+      sha256 "$sha_darwin_arm64"
+    end
+    on_intel do
+      url "https://github.com/$asset_url/snsync-$version-darwin-amd64"
+      sha256 "$sha_darwin_amd64"
+    end
+  end
+
+  on_linux do
+    on_arm do
+      url "https://github.com/$asset_url/snsync-$version-linux-arm64"
+      sha256 "$sha_linux_arm64"
+    end
+    on_intel do
+      url "https://github.com/$asset_url/snsync-$version-linux-amd64"
+      sha256 "$sha_linux_amd64"
+    end
+  end
+
+  def install
+    # The release assets are the bare binaries, named after the platform.
+    bin.install Dir["snsync-*"].first => "snsync"
+  end
+
+  def caveats
+    <<~EOS
+      Configuration lives in ~/.config/snsync/config.json. To get started:
+        snsync init
+        snsync login
+
+      This copy is managed by Homebrew: update it with \`brew upgrade snsync\`
+      rather than \`snsync upgrade\`, which would replace the Cellar binary.
+    EOS
+  end
+
+  test do
+    assert_match version.to_s, shell_output("#{bin}/snsync version")
+  end
+end
+EOF
+chmod 644 Formula/snsync.rb
+echo "bump: Formula/snsync.rb -> $version"
