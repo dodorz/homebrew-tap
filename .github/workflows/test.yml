@@ -18,9 +18,15 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+      - name: Tap this checkout
+        run: |
+          brew tap dodorz/tap "$GITHUB_WORKSPACE"
+          brew trust --formula dodorz/tap/snsync
       - name: Audit and style
         run: |
-          brew audit --strict --online dodorz/tap/snsync || exit 1
+          brew audit --strict --online dodorz/tap/snsync
           brew style dodorz/tap/snsync
       - name: Install and test
-        run: brew install --build-from-source dodorz/tap/snsync && brew test snsync
+        run: |
+          brew install dodorz/tap/snsync
+          brew test snsync
