@@ -27,7 +27,9 @@ jobs:
         if: runner.os == 'Linux'
       - name: Tap this checkout
         run: |
-          brew tap dodorz/tap "$GITHUB_WORKSPACE"
+          # setup-homebrew already taps owner/tap on Linux; macOS runners don't.
+          brew tap-info dodorz/tap >/dev/null 2>&1 ||
+            brew tap dodorz/tap "$GITHUB_WORKSPACE"
           brew trust --formula dodorz/tap/snsync
       - name: Audit and style
         run: |
