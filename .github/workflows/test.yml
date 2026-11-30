@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   HOMEBREW_NO_AUTO_UPDATE: 1
   HOMEBREW_NO_ENV_HINTS: 1
@@ -22,15 +26,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      # macOS runners already have Homebrew; Linux ones don't.
+      # Installs Homebrew on Linux, taps *this* checkout under the `dodorz/tap`
+      # name via a symlink into the workspace (so a PR tests the PR, not
+      # master), and trusts the tap — Homebrew >= 6 refuses untrusted taps.
       - uses: Homebrew/actions/setup-homebrew@main
-        if: runner.os == 'Linux'
-      - name: Tap this checkout
-        run: |
-          # setup-homebrew already taps owner/tap on Linux; macOS runners don't.
-          brew tap-info dodorz/tap >/dev/null 2>&1 ||
-            brew tap dodorz/tap "$GITHUB_WORKSPACE"
-          brew trust --formula dodorz/tap/snsync
       - name: Audit and style
         run: |
           brew audit --strict --online dodorz/tap/snsync
