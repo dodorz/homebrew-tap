@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # macOS runners already have Homebrew; Linux ones don't.
-      - uses: Homebrew/actions/setup-homebrew@master
+      - uses: Homebrew/actions/setup-homebrew@main
         if: runner.os == 'Linux'
       - name: Tap this checkout
         run: |
